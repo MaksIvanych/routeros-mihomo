@@ -1,0 +1,238 @@
+allow-lan: true
+mode: rule
+log-level: error
+unified-delay: true
+ipv6: false
+
+external-controller: 0.0.0.0:9090
+external-ui: /etc/mihomo/ui
+external-ui-url: "https://github.com/Zephyruso/zashboard/releases/latest/download/dist-cdn-fonts.zip"
+
+profile:
+  store-selected: true
+
+tun:
+  enable: true
+  stack: system
+  auto-route: true
+  auto-redirect: true
+  auto-detect-interface: true
+  inet4-address:
+    - 198.19.0.1/30
+  mtu: 1420 #1420 or 9000
+
+sniffer:
+  enable: true
+  parse-pure-ip: true
+  force-dns-mapping: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+
+dns:
+  enable: true
+  use-system-hosts: true
+  nameserver:
+    - system
+
+#listeners:
+#  - name: mixed-in
+#    type: mixed
+#    port: 1080
+
+proxies:
+  - name: "VLESS"
+    type: vless
+    server: # dns\ip server VLESS
+    port: 443
+    uuid: #uuid
+    network: tcp
+    tls: true
+    flow: xtls-rprx-vision
+    servername: # dns\ip server VLESS
+    client-fingerprint: firefox
+    alpn: #если используем TLS шифрование, reality комментируем строку 
+      - http/1.1
+
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - VLESS
+      - DIRECT
+
+rule-providers:
+  # --- 1. ru-bundle (с ASN-блоком) ---
+  ru-bundle:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/ru-bundle/rule.mrs
+    path: ./ru-bundle/rule.mrs
+    interval: 86400
+  rknasnblock:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/ru-bundle/rknasnblock.mrs
+    path: ./ru-bundle/rknasnblock.mrs
+    interval: 86400
+
+  # --- 2. oisd + m0zgen/bld-agregator (adblock/NSFW) ---
+  bld-agregator:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/bld-agregator.mrs
+    path: ./oisd/bld-agregator.mrs
+    interval: 86400
+  oisd_small:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/oisd/small.mrs
+    path: ./oisd/small.mrs
+    interval: 86400
+  oisd_big:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/oisd/big.mrs
+    path: ./oisd/big.mrs
+    interval: 86400
+  oisd_nsfw_small:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/oisd/nsfw_small.mrs
+    path: ./oisd/nsfw_small.mrs
+    interval: 86400
+  oisd_nsfw_big:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/oisd/nsfw.mrs
+    path: ./oisd/nsfw_big.mrs
+    interval: 86400
+
+  # --- 3. re-filter ---
+  refilter_domains:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/re-filter/domain-rule.mrs
+    path: ./re-filter/domain-rule.mrs
+    interval: 86400
+  refilter_ipsum:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/re-filter/ip-rule.mrs
+    path: ./re-filter/ip-rule.mrs
+    interval: 86400
+
+  # --- 4. other rule-sets ---
+  torrent-clients:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/torrent-clients.yaml
+    path: ./other/torrent-clients.yaml
+    interval: 86400
+  torrent-trackers:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/torrent-trackers.mrs
+    path: ./other/torrent-trackers.mrs
+    interval: 86400
+  torrent-websites:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/torrent-websites.mrs
+    path: ./other/torrent-websites.mrs
+    interval: 86400
+  ru-app-list:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/ru-app-list.yaml
+    path: ./other/ru-app-list.yaml
+    interval: 86400
+  games-direct:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/games-direct.yaml
+    path: ./other/games-direct.yaml
+    interval: 86400
+  discord-voice-ips:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://github.com/legiz-ru/mihomo-rule-sets/raw/main/other/discord-voice-ip-list.mrs
+    path: ./other/discord-voice-ips.mrs
+    interval: 86400
+
+rules:
+  # Локальные/служебные сети — всегда напрямую (не из репозитория, обязательное дополнение)
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,224.0.0.0/4,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,local,DIRECT
+  - DOMAIN-SUFFIX,lan,DIRECT
+  
+  # Блокируем QUIC (UDP/443) — заставляем клиентов падать на TCP, это штатный fallback
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+
+  # 2. Блокировка рекламы / трекеров / NSFW
+  - RULE-SET,bld-agregator,REJECT
+  - RULE-SET,oisd_small,REJECT
+  - RULE-SET,oisd_big,REJECT
+  - RULE-SET,oisd_nsfw_small,REJECT
+  - RULE-SET,oisd_nsfw_big,REJECT
+
+  # 4. Торренты
+  - RULE-SET,torrent-clients,DIRECT
+  - RULE-SET,torrent-trackers,DIRECT
+  - RULE-SET,torrent-websites,PROXY
+
+  # 4. Российские приложения и игры — напрямую
+  - RULE-SET,ru-app-list,DIRECT
+  - RULE-SET,games-direct,DIRECT
+
+  # 4. Discord voice — через прокси
+  - RULE-SET,discord-voice-ips,PROXY
+  
+  # Telegram 
+  - DOMAIN-SUFFIX,t.me,PROXY
+  - DOMAIN-SUFFIX,telegram.org,PROXY
+  - DOMAIN-SUFFIX,telegram.me,PROXY
+  - IP-CIDR,91.108.4.0/22,PROXY,no-resolve
+  - IP-CIDR,91.108.8.0/22,PROXY,no-resolve
+  - IP-CIDR,91.108.12.0/22,PROXY,no-resolve
+  - IP-CIDR,91.108.16.0/22,PROXY,no-resolve
+  - IP-CIDR,91.108.20.0/22,PROXY,no-resolve
+  - IP-CIDR,91.108.56.0/22,PROXY,no-resolve
+  - IP-CIDR,95.161.64.0/20,PROXY,no-resolve
+  - IP-CIDR,149.154.160.0/20,PROXY,no-resolve
+
+  # 3. re-filter — заблокированные в РФ ресурсы
+  - RULE-SET,refilter_domains,PROXY
+  - RULE-SET,refilter_ipsum,PROXY
+
+  # 1. ru-bundle — inside-russia + no-russia-hosts + antifilter-community + ASN-блок
+  - RULE-SET,ru-bundle,PROXY
+  - RULE-SET,rknasnblock,PROXY
+
+  # Всё остальное — напрямую
+  - MATCH,DIRECT
